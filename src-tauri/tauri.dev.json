@@ -1,0 +1,11 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Bonsai Entwickler",
+  "mainBinaryName": "papas-bonsai-entwickler",
+  "identifier": "de.papasbonsai.spiel.dev",
+  "build": {
+    "beforeBuildCommand": "npm run build:dev",
+    "frontendDist": "../dist-dev"
+  },
+  "bundle": { "linux": { "deb": { "conflicts": ["papas-bonsai-entwickler"], "replaces": ["papas-bonsai-entwickler"] } } }
+}

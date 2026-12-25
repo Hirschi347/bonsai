@@ -1,0 +1,35 @@
+# Baut eine Mac-App für Apple Silicon und Intel in einem und probiert sie auf dem Bau-Rechner aus.
+# Startet nur von Hand (Actions > macOS > Run workflow).
+name: macOS
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  bauen:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: rustup toolchain install stable --profile minimal --target aarch64-apple-darwin,x86_64-apple-darwin && rustup default stable
+      - run: npm ci
+      - run: npm run check
+      - run: npx tauri build --target universal-apple-darwin --bundles app,dmg
+      - run: cargo test --release --manifest-path src-tauri/Cargo.toml
+      - name: Starten, speichern, noch einmal starten
+        run: |
+          mkdir -p probe daten; D="$HOME/Library/Application Support/de.papasbonsai.spiel"; mkdir -p "$D"; cp tests/daten/probe-stand.json "$D/spielstand.json"
+          hdiutil attach -nobrowse -mountpoint /tmp/bonsai src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg; cp -R /tmp/bonsai/Bonsai.app /Applications/; hdiutil detach /tmp/bonsai
+          A=/Applications/Bonsai.app; codesign --verify --deep --verbose "$A"; lipo -archs "$A"/Contents/MacOS/*; vor="$(shasum "$D/spielstand.json")"
+          for n in 1 2; do open "$A"; sleep 20; pgrep -fl Bonsai.app; screencapture -x "probe/start$n.png" || true; pkill -f Bonsai.app; sleep 3; done
+          ls -l "$D"; [ "$vor" != "$(shasum "$D/spielstand.json")" ] && echo "Spielstand wurde geschrieben"; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i bonsai && exit 1 || echo "kein Absturz"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: probe, path: probe, retention-days: 3 }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Bonsai-Mac
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 3

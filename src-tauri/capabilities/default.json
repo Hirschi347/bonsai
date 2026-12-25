@@ -1,0 +1,1 @@
+{ "$schema": "../gen/schemas/desktop-schema.json", "identifier": "default", "description": "Spiel und Widget", "windows": ["main", "widget"], "permissions": ["core:default", "core:window:allow-start-dragging"] }
